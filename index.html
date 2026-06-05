@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="pl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KDP Cover Master</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root {
+            --bg-base: #050505;
+            --card-bg: rgba(20, 20, 22, 0.65);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --text-main: #f1f1f1;
+            --text-muted: #888;
+            --accent: #6c5ce7;
+            --accent-hover: #8172ea;
+            --input-bg: rgba(0, 0, 0, 0.4);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            background-image:
+                radial-gradient(circle at 15% 0%, rgba(108, 92, 231, 0.12) 0%, transparent 40%),
+                radial-gradient(circle at 85% 100%, rgba(0, 210, 211, 0.06) 0%, transparent 40%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        /* --- MAIN CONTAINER --- */
+        .app-container {
+            position: relative;
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            width: 460px;
+            transition: width 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+            display: flex;
+            overflow: hidden;
+        }
+
+        .app-container.has-image {
+            width: 1660px;
+        }
+
+        /* --- SMOOTH GLIDING LOADER BAR --- */
+        .loader-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.03);
+            overflow: hidden;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            z-index: 10;
+        }
+
+        .app-container.is-loading .loader-bar {
+            opacity: 1;
+        }
+
+        .loader-bar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 40%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, var(--accent), #00d2d3, transparent);
+            transform: translateX(-100%);
+        }
+
+        .app-container.is-loading .loader-bar::after {
+            animation: loadingSlide 1.2s infinite linear;
+        }
+
+        @keyframes loadingSlide {
+            0% {
+                transform: translateX(-100%);
+            }
+
+            100% {
+                transform: translateX(250%);
+            }
+        }
+
+        /* --- PANELS --- */
+        .panel-left {
+            width: 460px;
+            flex-shrink: 0;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .panel-right {
+            width: 1200px;
+            flex-shrink: 0;
+            background: rgba(0, 0, 0, 0.25);
+            border-left: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            opacity: 0;
+            transform: translateX(30px);
+            transition: opacity 0.5s ease, transform 0.5s cubic-bezier(0.25, 1, 0.5, 1);
+            transition-delay: 0.1s;
+        }
+
+        .app-container.has-image .panel-right {
+            opacity: 1;
+            transform: translateX(0);
+        }
+
+        /* --- HEADER --- */
+        h2 {
+            font-size: 22px;
+            font-weight: 600;
+            letter-spacing: -0.5px;
+            color: #fff;
+            margin-bottom: 5px;
+        }
+
+        p.subtitle {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+        }
+
+        /* --- DROP AREA --- */
+        .drop-area {
+            border: 2px dashed rgba(255, 255, 255, 0.15);
+            border-radius: 12px;
+            padding: 35px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background-color: var(--input-bg);
+            position: relative;
+        }
+
+        .drop-area:hover,
+        .drop-area.dragover {
+            border-color: var(--accent);
+            background-color: rgba(108, 92, 231, 0.08);
+        }
+
+        .drop-area svg {
+            width: 32px;
+            height: 32px;
+            fill: var(--text-muted);
+            margin-bottom: 12px;
+            transition: fill 0.3s;
+        }
+
+        .drop-area:hover svg {
+            fill: var(--accent);
+        }
+
+        .drop-area p {
+            color: var(--text-muted);
+            font-size: 13px;
+            pointer-events: none;
+            line-height: 1.5;
+        }
+
+        .drop-area input[type="file"] {
+            display: none;
+        }
+
+        /* --- FORMS & INPUTS --- */
+        .row {
+            display: flex;
+            gap: 15px;
+        }
+
+        .form-group {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        input[type="number"],
+        select {
+            background-color: var(--input-bg);
+            border: 1px solid var(--border-color);
+            color: white;
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+            transition: border 0.3s, box-shadow 0.3s;
+            width: 100%;
+        }
+
+        input[type="number"]:focus,
+        select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.15);
+        }
+
+        /* --- COLOR PICKER --- */
+        .color-picker-wrapper {
+            display: flex;
+            align-items: center;
+            background-color: var(--input-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 5px 15px 5px 5px;
+            transition: border 0.3s;
+        }
+
+        .color-picker-wrapper:hover {
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        input[type="color"] {
+            appearance: none;
+            width: 36px;
+            height: 36px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            background: none;
+        }
+
+        input[type="color"]::-webkit-color-swatch-wrapper {
+            padding: 0;
+        }
+
+        input[type="color"]::-webkit-color-swatch {
+            border: none;
+            border-radius: 6px;
+        }
+
+        .hex-value {
+            margin-left: 12px;
+            color: #ccc;
+            font-size: 14px;
+            font-family: monospace;
+            text-transform: uppercase;
+        }
+
+        /* --- BUTTONS --- */
+        .btn-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        button {
+            flex: 1;
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+        }
+
+        button:hover {
+            background: var(--accent-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(108, 92, 231, 0.3);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button.btn-outline {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: var(--text-main);
+        }
+
+        button.btn-outline:hover {
+            background: rgba(255, 255, 255, 0.05);
+            box-shadow: none;
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        /* --- PREVIEW PANEL --- */
+        .preview-wrapper {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .preview-title {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--text-muted);
+            margin-bottom: 25px;
+        }
+
+        #previewImage {
+            max-width: 100%;
+            max-height: 420px;
+            border-radius: 8px;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            object-fit: contain;
+        }
+
+        #status {
+            text-align: center;
+            font-size: 13px;
+            height: 18px;
+            transition: color 0.3s;
+        }
+
+        .status-success {
+            color: #00b894;
+        }
+
+        .status-error {
+            color: #ff7675;
+        }
+
+        .status-loading {
+            color: #74b9ff;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="app-container" id="appContainer">
+        <div class="loader-bar"></div>
+
+        <div class="panel-left">
+            <div>
+                <h2>KDP Cover Master</h2>
+                <p class="subtitle">Wygeneruj idealną okładkę z zachowaniem marginesów bleed.</p>
+            </div>
+
+            <div class="drop-area" id="dropArea">
+                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path
+                        d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z" />
+                </svg>
+                <p id="dropText">Przeciągnij plik tutaj lub kliknij<br><span
+                        style="font-size: 11px; opacity: 0.7;">(PNG, JPG)</span></p>
+                <input type="file" id="fileInput" accept="image/png, image/jpeg">
+            </div>
+
+            <div class="row">
+                <div class="form-group">
+                    <label for="pages">Liczba stron</label>
+                    <input type="number" id="pages" value="89" min="1">
+                </div>
+                <div class="form-group">
+                    <label for="format">Format docelowy</label>
+                    <select id="format">
+                        <option value="8.5x11" selected>8.5 x 11 in</option>
+                        <option value="6x9">6 x 9 in</option>
+                        <option value="5x8">5 x 8 in</option>
+                        <option value="7x10">7 x 10 in</option>
+                        <option value="8x10">8 x 10 in</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Kolor grzbietu (Spine)</label>
+                <div class="color-picker-wrapper">
+                    <input type="color" id="spineColor" value="#b48278">
+                    <span class="hex-value" id="hexValue">#b48278</span>
+                </div>
+            </div>
+
+            <div class="btn-group">
+                <button id="btnPng" class="btn-outline">Generuj PNG</button>
+                <button id="btnPdf">Generuj PDF</button>
+            </div>
+
+            <div id="status"></div>
+        </div>
+
+        <div class="panel-right">
+            <div class="preview-wrapper">
+                <div class="preview-title">Podgląd oryginalnego pliku</div>
+                <img id="previewImage" alt="Preview">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- KDP CONFIGURATION FIXED ---
+        const BLEED = 0.125; // FIXED: KDP bleed is 0.125" on all 4 edges, NOT 0.250"
+        const PAPER_WHITE = 0.002252;
+        const TRIM_SIZES = {
+            "8.5x11": [8.5, 11],
+            "6x9": [6, 9],
+            "5x8": [5, 8],
+            "7x10": [7, 10],
+            "8x10": [8, 10],
+        };
+
+        // --- UI ELEMENTS ---
+        const appContainer = document.getElementById('appContainer');
+        const dropArea = document.getElementById('dropArea');
+        const fileInput = document.getElementById('fileInput');
+        const previewImage = document.getElementById('previewImage');
+        const dropText = document.getElementById('dropText');
+        const spineColor = document.getElementById('spineColor');
+        const hexValue = document.getElementById('hexValue');
+        const statusText = document.getElementById('status');
+
+        let uploadedImage = null;
+
+        // --- EVENT LISTENERS ---
+        spineColor.addEventListener('input', (e) => {
+            hexValue.textContent = e.target.value;
+        });
+
+        dropArea.addEventListener('click', () => fileInput.click());
+
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropArea.addEventListener(eventName, preventDefaults, false);
+        });
+
+        function preventDefaults(e) { e.preventDefault(); e.stopPropagation(); }
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropArea.addEventListener(eventName, () => dropArea.classList.add('dragover'), false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropArea.addEventListener(eventName, () => dropArea.classList.remove('dragover'), false);
+        });
+
+        dropArea.addEventListener('drop', (e) => {
+            handleFiles(e.dataTransfer.files);
+        });
+
+        fileInput.addEventListener('change', function () {
+            handleFiles(this.files);
+        });
+
+        function setStatus(msg, type) {
+            statusText.textContent = msg;
+            statusText.className = type ? `status-${type}` : '';
+        }
+
+        function handleFiles(files) {
+            if (files.length > 0) {
+                const file = files[0];
+                if (file.type.startsWith('image/')) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const img = new Image();
+                        img.onload = () => {
+                            uploadedImage = img;
+                            previewImage.src = img.src;
+
+                            appContainer.classList.add('has-image');
+                            dropText.innerHTML = 'Zmień plik okładki<br><span style="font-size: 11px; opacity: 0.7;">Kliknij lub upuść nowy</span>';
+                            setStatus('', '');
+                        }
+                        img.src = e.target.result;
+                    }
+                    reader.readAsDataURL(file);
+                }
+            }
+        }
+
+        // --- GENERATION LOGIC ---
+        function spineWidth(pages) {
+            return pages * PAPER_WHITE;
+        }
+
+        async function generateCover(exportType) {
+            if (!uploadedImage) {
+                setStatus("Najpierw prześlij plik okładki.", "error");
+                return;
+            }
+
+            appContainer.classList.add('is-loading');
+            setStatus("Generowanie dokumentu...", "loading");
+
+            setTimeout(() => {
+                try {
+                    const pages = parseInt(document.getElementById('pages').value);
+                    const formatKey = document.getElementById('format').value;
+                    const colorHex = document.getElementById('spineColor').value;
+                    const [trim_w, trim_h] = TRIM_SIZES[formatKey];
+
+                    const spine = spineWidth(pages);
+
+                    // Total full canvas dimensions 
+                    const total_w = (2 * trim_w) + spine + (2 * BLEED);
+                    const total_h = trim_h + (2 * BLEED);
+
+                    const dpi = 300;
+                    const W = Math.round(total_w * dpi);
+                    const H = Math.round(total_h * dpi);
+                    const bleed_px = Math.round(BLEED * dpi);
+                    const spine_px = Math.round(spine * dpi);
+                    const trim_px = Math.round(trim_w * dpi);
+
+                    // Create full resolution canvas
+                    const canvas = document.createElement('canvas');
+                    canvas.width = W;
+                    canvas.height = H;
+                    const ctx = canvas.getContext('2d');
+
+                    // Source Image Measurements
+                    const half_img_W = uploadedImage.width / 2;
+                    const img_H = uploadedImage.height;
+
+                    // FIXED: Artwork must reach the VERY edge of the document (x:0, y:0) to cover the bleed.
+                    // Left Half maps from the left edge of the bleed to the middle of the spine.
+                    const left_target_W = bleed_px + trim_px + (spine_px / 2);
+
+                    ctx.drawImage(
+                        uploadedImage,
+                        0, 0, half_img_W, img_H,
+                        0, 0, left_target_W, H
+                    );
+
+                    // Right Half maps from the middle of the spine to the right edge of the bleed.
+                    const right_target_X = bleed_px + trim_px + (spine_px / 2);
+                    const right_target_W = bleed_px + trim_px + (spine_px / 2);
+
+                    ctx.drawImage(
+                        uploadedImage,
+                        half_img_W, 0, half_img_W, img_H,
+                        right_target_X, 0, right_target_W, H
+                    );
+
+                    // Inject Spine perfectly into the center over the artwork
+                    const spine_X = bleed_px + trim_px;
+                    ctx.fillStyle = colorHex;
+                    ctx.fillRect(spine_X, 0, spine_px, H);
+
+                    // Export arrays
+                    const dataUrl = canvas.toDataURL('image/jpeg', 1.0); // Exporting to JPG is generally lighter for big prints, but you can change back to PNG
+
+                    if (exportType === 'png') {
+                        const link = document.createElement('a');
+                        link.download = `kdp_cover_${formatKey}.jpg`;
+                        link.href = dataUrl;
+                        link.click();
+                        setStatus("Pobrano plik kdp_final.jpg", "success");
+                    }
+                    else if (exportType === 'pdf') {
+                        const { jsPDF } = window.jspdf;
+                        const doc = new jsPDF({
+                            orientation: total_w > total_h ? 'landscape' : 'portrait',
+                            unit: 'in',
+                            format: [total_w, total_h]
+                        });
+
+                        doc.addImage(dataUrl, 'JPEG', 0, 0, total_w, total_h, undefined, 'FAST');
+                        doc.save(`kdp_cover_${formatKey}.pdf`);
+                        setStatus("Pobrano plik kdp_final.pdf", "success");
+                    }
+                } catch (err) {
+                    console.error(err);
+                    setStatus("Wystąpił błąd podczas eksportu.", "error");
+                } finally {
+                    appContainer.classList.remove('is-loading');
+                }
+            }, 400);
+        }
+
+        document.getElementById('btnPng').addEventListener('click', () => generateCover('png'));
+        document.getElementById('btnPdf').addEventListener('click', () => generateCover('pdf'));
+
+    </script>
+</body>
+
+</html>
